@@ -1,8 +1,11 @@
 # substrate-comm
 
+> **Nature builds the forms energy can take.**
+
 Substrate-independent symbolic communication: a unitless substitution word
 rendered across four physically unrelated mediums and verified to transfer
-losslessly, with a falsification protocol.
+losslessly, with a falsification protocol. Private until the release gates
+in `RELEASE.md` are met — target: **2026-11-23, Fibonacci Day**.
 
 ## Run
 
