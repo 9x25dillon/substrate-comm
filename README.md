@@ -1,0 +1,38 @@
+# substrate-comm
+
+Substrate-independent symbolic communication: a unitless substitution word
+rendered across four physically unrelated mediums and verified to transfer
+losslessly, with a falsification protocol.
+
+## Run
+
+```bash
+python3 run_all.py          # full report + figures/fibonacci_stack.png
+```
+
+Individual modules are runnable too:
+
+```bash
+python3 -m substrate.symbols      # substitution engine, Pisot/coincidence, diffraction
+python3 -m substrate.renderers    # four mediums + control, clean round-trip
+python3 -m substrate.physics      # Fibonacci acoustic stack, Cantor spectrum figure
+python3 -m substrate.bootstrap    # self-teaching L1/L2/L3 code
+```
+
+Requires `numpy`, `matplotlib` (scipy not needed).
+
+## Layout
+
+| file | role |
+|---|---|
+| `substrate/symbols.py`  | symbol layer; matrix/eigenvalues; Pisot + Dekking classification; freq limits |
+| `substrate/renderers.py`| 4 mediums + fragile control; encode/decode; fragility levels |
+| `substrate/physics.py`  | acoustic transfer matrix; Cantor `T(ω)`; honest scaling report |
+| `substrate/verify.py`   | mutual information; adversarial decode; phase surrogate; channel gauntlet |
+| `substrate/bootstrap.py`| self-bootstrapping 3-layer code; human trial protocol |
+| `run_all.py`            | orchestrator — one consolidated report |
+| `SPEC.md`               | full specification |
+
+Confidence tags throughout: **L0** established · **L1** extrapolation ·
+**L2** testable/unsupported · **L3** speculative. See `SPEC.md` for the
+hard-constraint ledger.
