@@ -65,6 +65,32 @@ def phase_randomised_surrogate(sig: np.ndarray, rng: np.random.Generator) -> np.
     return sur
 
 
+def surrogate_ensemble(r: Renderer, msg: np.ndarray, n: int = 100,
+                       seed: int = 11) -> dict:
+    """The pre-registered falsifier (SPEC sec. 7a), measured: n independent
+    phase-randomised surrogates; report mean +- sigma of the surrogate BER and
+    the effect size z = (mean_surr - BER_real) / sigma. Rejecting the null
+    'content lives in the power spectrum' requires z > 3 with BER_real ~ 0."""
+    rng = np.random.default_rng(seed)
+    sig = r.encode(msg)
+    ber_real = bit_error_rate(msg, r.decode(sig))
+    bers = []
+    for _ in range(n):
+        sur = phase_randomised_surrogate(sig, rng)
+        try:
+            bers.append(bit_error_rate(msg, r.decode(sur)))
+        except Exception:
+            bers.append(1.0)
+    bers = np.array(bers)
+    sigma = float(bers.std(ddof=1)) if n > 1 else 0.0
+    z = float((bers.mean() - ber_real) / sigma) if sigma > 0 else float("inf")
+    return {
+        "n": n, "ber_real": float(ber_real),
+        "ber_surr_mean": float(bers.mean()), "ber_surr_sigma": sigma,
+        "effect_z": z, "null_rejected": bool(z > 3.0 and ber_real < 0.02),
+    }
+
+
 def surrogate_control(r: Renderer, msg: np.ndarray,
                       rng: np.random.Generator) -> dict:
     sig = r.encode(msg)

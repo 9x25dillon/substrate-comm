@@ -49,9 +49,17 @@ def _emit(cells: list[np.ndarray]) -> np.ndarray:
 
 def _segment(sig: np.ndarray) -> list[np.ndarray]:
     """Recover cell slices between marker runs (markers = samples above half
-    the signal maximum; cells are a factor ~4 below the marker level)."""
+    the signal maximum; cells are a factor ~4 below the marker level).
+
+    The marker mask is dilated by one sample on each side: resampling/warping
+    interpolates a ramp sample between a marker (8.0) and cell content, which
+    can fall just below threshold and would otherwise bleed a large spurious
+    value into a cell edge — corrupting duration/gap/count features. Dilation
+    absorbs the ramp into the marker. (Found by the framework's group-sampling
+    property test, not by the single-draw gauntlet.)"""
     thr = 0.5 * float(np.max(sig))
     is_mark = sig >= thr
+    is_mark = is_mark | np.roll(is_mark, 1) | np.roll(is_mark, -1)
     cells, i, n = [], 0, len(sig)
     # walk: skip a marker run, collect the cell until the next marker run
     while i < n and is_mark[i]:
@@ -107,9 +115,9 @@ class AcousticDuration(Renderer):
     fixed cell. Read by normalising each duration to the median and
     thresholding at 1: survives global time scaling (tempo) and amplitude
     gain; fails a nonlinear time-warp (which changes duration ratios)."""
-    SHORT = 16
-    LONG = 26            # ~ tau * SHORT
-    PAD = 34             # cell width >= LONG + slack
+    SHORT = 14
+    LONG = 28            # 2x separation: +-3-sample jitter can't cross
+    PAD = 36             # cell width >= LONG + slack
 
     def __init__(self):
         super().__init__("acoustic-duration", "acoustic (tone bursts)", "RATIO",
@@ -131,8 +139,10 @@ class AcousticDuration(Renderer):
             thr = 0.5 * (np.percentile(c, 95) + np.percentile(c, 5))  # ordinal on-level
             durs.append(int(np.sum(c > thr)))
         durs = np.array(durs, dtype=float)
-        med = np.median(durs) if len(durs) else 1.0
-        return (durs > med).astype(int)
+        # midrange split: the two duration clusters are far apart, and unlike
+        # a median the midrange never sits ON a cluster when counts are skewed
+        split = 0.5 * (durs.min() + durs.max()) if len(durs) else 0.0
+        return (durs > split).astype(int)
 
 
 # ---- ORDINAL (optical blink) --------------------------------------------
@@ -164,9 +174,10 @@ class HapticGap(Renderer):
     amplitude distortion is irrelevant; the weakness is a nonlinear time-warp
     that can reorder gap lengths."""
     PULSE = 6
-    GAP0 = 14
-    GAP1 = 26
-    PAD = 34
+    TICK = 3             # closing tick; 3 samples so 0.7x resampling keeps >=2
+    GAP0 = 12
+    GAP1 = 24
+    PAD = 36
 
     def __init__(self):
         super().__init__("haptic-gap", "haptic (vibration pulses)", "ORDINAL",
@@ -179,8 +190,8 @@ class HapticGap(Renderer):
             cell = np.zeros(self.PAD)
             cell[:self.PULSE] = 1.0                    # the pulse
             # gap is the zeros immediately after; a trailing tick closes it
-            end = min(self.PULSE + g, self.PAD - 2)
-            cell[end:end + 2] = 1.0
+            end = min(self.PULSE + g, self.PAD - self.TICK)
+            cell[end:end + self.TICK] = 1.0
             cells.append(cell)
         return _emit(cells)
 
@@ -197,7 +208,7 @@ class HapticGap(Renderer):
             else:
                 gaps.append(0)
         gaps = np.array(gaps, dtype=float)
-        split = np.median(gaps) if len(gaps) else 0.0
+        split = 0.5 * (gaps.min() + gaps.max()) if len(gaps) else 0.0
         return (gaps > split).astype(int)
 
 

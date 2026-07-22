@@ -15,6 +15,8 @@ import numpy as np
 
 from substrate import verify as V
 from substrate.bootstrap import HUMAN_TRIAL_PROTOCOL, BootstrapCode
+from substrate.framework import framework_report
+from substrate.materials import render_figure as render_materials_figure
 from substrate.physics import render_figure
 from substrate.renderers import ALL_RENDERERS, MEDIUM_RENDERERS, bit_error_rate
 from substrate.symbols import FIBONACCI, PERIOD_DOUBLING, THUE_MORSE, report
@@ -65,6 +67,15 @@ def main() -> None:
     print("PS relerr~0 means the message is higher-order than the power spectrum")
     print("(phase-randomisation keeps the spectrum, destroys the message).")
 
+    print("\nsurrogate ENSEMBLE (pre-registered falsifier 7a, measured, n=100):")
+    print(f"{'renderer':20}{'BER real':10}{'surr mean±σ':17}{'effect z':10}null rejected")
+    print("-" * 78)
+    for r in MEDIUM_RENDERERS:
+        e = V.surrogate_ensemble(r, msg, n=100)
+        print(f"{r.name:20}{e['ber_real']:<10.3f}"
+              f"{e['ber_surr_mean']:.3f} ± {e['ber_surr_sigma']:.3f}   "
+              f"{e['effect_z']:<10.1f}{e['null_rejected']}")
+
     h("4. CHANNEL GAUNTLET — BER per renderer per distortion")
     table = V.channel_gauntlet(ALL_RENDERERS, msg)
     print(V.format_gauntlet(table))
@@ -73,6 +84,13 @@ def main() -> None:
     print("Time-domain codes (acoustic RATIO, haptic gap) break under time-warp;")
     print("the level code (optical ORDINAL) does not. hard-clip caps the framing")
     print("markers and takes everyone down — a shared-framing failure, reported.")
+
+    h("4b. INVARIANCE-GROUP FRAMEWORK — declared levels verified by group sampling")
+    print(framework_report(ALL_RENDERERS, msg))
+    print("\nreading (FRAMEWORK.md): a LEVEL is a verified lower bound on the")
+    print("invariance group Inv(R,D); 'measured sup' is the largest whole group")
+    print("the channel provably survives. Declarations may under-claim, never")
+    print("over-claim — one sampled counterexample demotes.")
 
     h("5. PHYSICAL INSTANTIATION — Fibonacci acoustic stack, transfer matrix")
     os.makedirs("figures", exist_ok=True)
@@ -88,6 +106,22 @@ def main() -> None:
     print(f"meets 2-decade floor         : {fr['meets_2_decade_floor']}  -> the "
           f"Cantor spectrum is L0 (KKT); the specific dimension stays L2.")
     print(f"figure written               : {fr['figure']}")
+
+    h("5b. REAL UNITS — GaAs/AlAs Fibonacci superlattice (Merlin 1985 system)")
+    mr = render_materials_figure("figures/gaas_alas_stack.png")
+    print(f"layers               : {mr['layers']} "
+          f"({mr['d_gaas_nm']:.2f} nm GaAs / {mr['d_alas_nm']:.2f} nm AlAs, LA [001])")
+    print(f"stack thickness      : {mr['stack_thickness_nm']:.0f} nm (MBE-practical)")
+    print(f"impedance contrast   : {mr['z_contrast']:.3f} -> shallow gaps; the")
+    print(f"                       fragmentation PATTERN is the signature, not depth")
+    print(f"gap fraction (T<0.5) : {mr['gap_fraction_T<0.5']:.3f}")
+    print(f"figure               : {mr['figure']}")
+    print("water constraint     : solid-state stack, no hydrated matter in the")
+    print("                       signal path (the 45 um THz penetration budget")
+    print("                       therefore does not arise) [L0]")
+    print("framework note       : the symbol layer is unchanged from the")
+    print("                       dimensionless run — only the renderer's unit")
+    print("                       assignment differs (FRAMEWORK.md sec. 5.3)")
 
     h("6. SELF-BOOTSTRAPPING LAYER — a code that teaches its grammar")
     chk = BootstrapCode(FIBONACCI, depth=8).self_check()

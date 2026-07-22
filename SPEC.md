@@ -205,6 +205,25 @@ run on physical hardware — that measurement moves the L2 items toward L1.
 - Do real acoustic/optical/haptic transducers preserve `I=H` end-to-end? (L2)
 - Extension to a 5th, chemically-distinct medium without loss? (L3)
 
+## The governing mathematical framework
+
+`FRAMEWORK.md` formalises the compiled results: fragility levels are a chain
+of channel-transformation groups; a renderer's level is a **verified lower
+bound on its invariance group** `Inv(R,D) = {g : D∘g∘R = id}`; substrate
+independence is the commuting of the decode diagram through the orbit map
+`q_G : S → S/G` for every renderer simultaneously. `substrate/framework.py`
+enforces this by property-testing (25 sampled group elements per generator
+per renderer; one counterexample demotes). The framework's first enforcement
+pass found and forced four real fixes: marker-mask dilation against
+resampling ramps, midrange (not median) cluster splits, a downsample-proof
+haptic tick, and an explicit component-preserving bound on the COUNT warp
+group. The surrogate falsifier (§7a) is now an **ensemble measurement**:
+n=100 phase-randomised draws per renderer, effect sizes z = 7.9–11.7, all
+rejecting the spectral null at the pre-registered 3σ. `substrate/materials.py`
+grounds the stack in real units (GaAs/AlAs, quarter-wave at 1 THz, 479 nm
+total, LA [001]) — same unitless word, different unit assignment, which is
+the framework's central point.
+
 ## Evidence vs speculation
 
 See `run_all.py` closing section. Nothing here detects intelligence

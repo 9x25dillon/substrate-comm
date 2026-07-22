@@ -30,8 +30,11 @@ Requires `numpy`, `matplotlib` (scipy not needed).
 | `substrate/physics.py`  | acoustic transfer matrix; Cantor `T(ω)`; honest scaling report |
 | `substrate/verify.py`   | mutual information; adversarial decode; phase surrogate; channel gauntlet |
 | `substrate/bootstrap.py`| self-bootstrapping 3-layer code; human trial protocol |
+| `substrate/framework.py`| invariance-group enforcement: declared levels verified by group sampling |
+| `substrate/materials.py`| real units: GaAs/AlAs THz phononic stack (Merlin 1985 system) |
 | `run_all.py`            | orchestrator — one consolidated report |
 | `SPEC.md`               | full specification |
+| `FRAMEWORK.md`          | the invariance-group mathematical framework governing the code |
 
 Confidence tags throughout: **L0** established · **L1** extrapolation ·
 **L2** testable/unsupported · **L3** speculative. See `SPEC.md` for the
