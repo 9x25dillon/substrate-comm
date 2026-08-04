@@ -266,3 +266,34 @@ if __name__ == "__main__":
     for s in (FIBONACCI, THUE_MORSE, PERIOD_DOUBLING):
         print(report(s))
         print("-" * 72)
+
+
+# ---------------------------------------------------------------------------
+# Word-complexity verification (added: Sturmian factor complexity)
+# ---------------------------------------------------------------------------
+def factor_complexity(word: str, n: int) -> int:
+    """p(n) — the number of distinct factors (substrings) of length n.
+
+    For a Sturmian word p(n) = n + 1 exactly, for every n >= 1; the Fibonacci
+    word is the canonical Sturmian example. This is the sharpest cheap test
+    that a decoded string is the intended message rather than plausible
+    noise: a random binary string of the same length has p(n) approaching
+    min(2^n, len - n + 1), so the two separate immediately. [L0]
+    """
+    if n <= 0 or n > len(word):
+        return 0
+    return len({word[i:i + n] for i in range(len(word) - n + 1)})
+
+
+def sturmian_defect(word: str, nmax: int = 6) -> float:
+    """Mean absolute deviation of p(n) from the Sturmian law p(n) = n + 1.
+
+    Zero iff the word's complexity profile is Sturmian over 1..nmax. Used as
+    the grammar verifier in the surrogate and adversarial controls: unlike a
+    spectral statistic it is theorem-backed, so a phase-randomised surrogate
+    cannot reproduce it by construction. [L0]
+    """
+    if len(word) < nmax + 2:
+        return float(nmax)   # too short to be evidence either way
+    return sum(abs(factor_complexity(word, n) - (n + 1))
+               for n in range(1, nmax + 1)) / nmax
