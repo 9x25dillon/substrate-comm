@@ -22,7 +22,10 @@ python3 -m substrate.physics      # Fibonacci acoustic stack, Cantor spectrum fi
 python3 -m substrate.bootstrap    # self-teaching L1/L2/L3 code
 ```
 
-Requires `numpy`, `matplotlib` (scipy not needed).
+Requires `numpy`, `matplotlib`, `sympy` (scipy not needed).
+`sympy` is used only for the characteristic-polynomial irreducibility
+test that gates the Pisot classification. Install with
+`pip install -r requirements.txt`.
 
 ## Layout
 
@@ -33,6 +36,7 @@ Requires `numpy`, `matplotlib` (scipy not needed).
 | `substrate/physics.py`  | acoustic transfer matrix; Cantor `T(ω)`; honest scaling report |
 | `substrate/verify.py`   | mutual information; adversarial decode; phase surrogate; channel gauntlet |
 | `substrate/bootstrap.py`| self-bootstrapping 3-layer code; human trial protocol |
+| `substrate/hierarchy.py`| band-count hierarchy vs Perron eigenvalue; vectorised transmittance; documented negative result |
 | `substrate/framework.py`| invariance-group enforcement: declared levels verified by group sampling |
 | `substrate/materials.py`| real units: GaAs/AlAs THz phononic stack (Merlin 1985 system) |
 | `run_all.py`            | orchestrator — one consolidated report |
