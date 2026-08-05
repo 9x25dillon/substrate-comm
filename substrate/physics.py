@@ -75,6 +75,19 @@ def gap_set_scaling(T: np.ndarray, omegas: np.ndarray, n_layers: int,
         generations) floor. The reported dimension is therefore L2:
         consistent with the established Cantor spectrum (KKT, L0) but not a
         measured dimension.
+
+    THE FINITE-APPROXIMANT CAVEAT, stated because the fitted number is
+    otherwise actively misleading: the pass-band set of a FINITE stack is a
+    finite union of intervals, and the box dimension of a finite union of
+    intervals is EXACTLY 1. Every sub-unit slope reported here is therefore
+    pre-asymptotic by construction — it measures how far the finite
+    approximant has got toward the infinite-limit Cantor set, not a dimension
+    the object possesses. `local_slopes` exists for this reason: a genuine
+    fractal shows a PLATEAU in the local slope across scales, and reading the
+    ladder is the only way to see whether the global fit summarises a plateau
+    or averages across a crossover. A high R^2 does not settle it — a smooth
+    crossover fits a straight line beautifully. [L0 that the finite set has
+    dimension 1; L2 for any dimension attributed to the limit]
     """
     forbidden = T < thresh
     n = len(omegas)
@@ -98,15 +111,36 @@ def gap_set_scaling(T: np.ndarray, omegas: np.ndarray, n_layers: int,
         sampling_dec = float(np.log10(sizes.max() / sizes.min()))
     else:
         slope, r2, sampling_dec = 0.0, 0.0, 0.0
+    # Local (successive-pair) slopes: -dlog(N)/dlog(eps) between adjacent
+    # rungs. A real scaling regime is a PLATEAU here; drift means the global
+    # fit is averaging a crossover and the single number is not a dimension.
+    if len(sizes) > 1:
+        local = (-np.diff(np.log(counts)) / np.diff(np.log(sizes))).tolist()
+        ladder = [
+            {"eps": float(sizes[i + 1]), "count": float(counts[i + 1]),
+             "local_slope": float(local[i])}
+            for i in range(len(local))
+        ]
+        tail = local[-3:] if len(local) >= 3 else local
+        plateau_spread = float(max(tail) - min(tail)) if tail else float("nan")
+    else:
+        local, ladder, plateau_spread = [], [], float("nan")
     generations = float(np.log(n_layers) / np.log((1 + 5 ** 0.5) / 2))
     return {
         "forbidden_fraction": float(forbidden.mean()),
         "box_sizes": sizes, "box_counts": counts,
+        "boxcount_ladder": ladder,
+        "local_slopes": local,
+        "local_slope_tail_spread": plateau_spread,
         "boxcount_sampling_decades": sampling_dec,
         "boxcount_fit_r2": r2,
         "box_dimension_estimate": -slope,
         "physical_scaling_generations": generations,
         "meets_2_decade_floor": False,   # a finite approximant never does
+        "finite_approximant_true_dimension": 1.0,
+        "caveat": "A finite stack's pass-band set is a finite union of "
+                  "intervals, whose true box dimension is exactly 1. Any "
+                  "sub-unit slope reported here is pre-asymptotic. [L2]",
     }
 
 

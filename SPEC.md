@@ -114,10 +114,44 @@ moderate monotone maps; it fails under hard clipping, which is reported).
 | acoustic-duration | tone-burst on-time | **RATIO** | tempo (time scale), amplitude gain/offset/γ | nonlinear time-warp |
 | optical-blink | LED brightness | **ORDINAL** | any monotone amplitude map, scaling | order-destroying noise/clip |
 | haptic-gap | inter-pulse gap | **ORDINAL (time)** | amplitude monotone maps | nonlinear time-warp |
-| layer-thickness | epitaxial monolayer count | **COUNT** | amplitude, monotone, scaling, mild warp | layers merging/splitting |
+| count-topology | resolved pulse groups | **COUNT** | amplitude, monotone, scaling, tempo warp, 1-bit quantisation | events destroyed (awgn −6 dB) |
 | absolute-amplitude | electrical level (control) | **ABSOLUTE** | clean + small noise | any gain/offset/nonlinearity |
 
-Clean-channel BER is `0.000` for all five (`run_all.py` §2).
+Clean-channel SER is `0.000` for all five (`run_all.py` §2), at **all three
+compositions** — 61.8/38.2, 38.2/61.8 and 50/50 (`run_all.py` §2, asserted in
+`tests/test_acceptance.py::TestCompositionInvariance`). That is a fix, not a
+restatement: the optical decoder previously split at `np.median(feats)`, a
+composition-DEPENDENT statistic. On the swapped composition the median landed
+in the bright cluster, nothing exceeded it, and the decoder emitted a
+**constant string** — SER 0.618, MI 0.0000. It failed silently: a constant
+decoder still scores an adversarial "pass", so the control reported success
+for an instrument that had stopped measuring. Every level estimator is now
+composition-invariant (RATIO: 20th-percentile unit + `round(d/u) >= 2`;
+ORDINAL: midrange; COUNT: log-space gap clustering). The negative control is
+retained and asserted to still fail (L0).
+
+**`count-topology` is self-delimiting** — it emits no framing markers. The
+other four sit on a shared marker layer that needs markers a factor of 4 above
+cell content, and 1-bit quantisation cannot keep that dynamic range: the
+markers survive and the entire payload goes to zero (measured: the
+marker-framed variant scored SER 0.382 on `quantize-1bit`). A count code does
+not need framing because the gap structure delimits the groups itself. This is
+why it is the only renderer that survives that channel (L0).
+
+**Gap geometry (measured sweep, `renderers.CountTopology` docstring).** The
+invariant is the **RATIO** inter/intra = 6.3, not either absolute gap:
+
+| intra | inter | ratio | timewarp-60% | awgn-0dB | mean |
+|---|---|---|---|---|---|
+| 35 ms | 220 ms | 6.3 | 0.517 | 0.326 | 0.140 |
+| 100 ms | 220 ms | 2.2 | 0.517 | 0.202 | 0.120 |
+| 100 ms | 300 ms | 3.0 | 0.382 | 0.112 | 0.082 |
+| **100 ms** | **630 ms** | **6.3** | **0.000** | **0.000** | **0.000** |
+
+Widening intra alone leaves `timewarp-60%` unchanged at 0.517; both members
+must scale together. Cost: transmission time `63.8 s` for 89 symbols
+(computed by `CountTopology.transmission_seconds`, ~2.5× the 220 ms-inter
+baseline).
 
 ## 4. Physical instantiation (`substrate/physics.py`)
 
@@ -134,6 +168,18 @@ generations, below the ~2-decade defensibility floor. The specific box
 dimension is therefore **L2**; only the existence of the Cantor spectrum is
 L0. (Respects: *no fractal dimension without its scaling range.*)
 
+**The finite-approximant caveat, stated because the fitted number is otherwise
+misleading:** a finite stack's pass-band set is a **finite union of intervals**,
+whose true box dimension is **exactly 1**. Every sub-unit slope reported here
+(`0.954`, R² `0.9999`) is therefore **pre-asymptotic by construction** — it
+measures how far the finite approximant has travelled toward the infinite-limit
+Cantor set, not a dimension the object possesses. A **ladder of local slopes**
+is printed for this reason: a genuine scaling regime is a *plateau*, and a
+high R² does not distinguish one from a smooth crossover. Measured ladder:
+`0.946, 0.951, 0.957, 0.953, 0.950, 0.931, 0.960, 0.923, 0.951, 1.100` — a
+near-plateau at ≈0.95 with the coarsest rung already climbing toward 1, which
+is the crossover the caveat predicts.
+
 ## 5. Verification harness (`substrate/verify.py`)
 
 - **Mutual information.** `I(X;X̂)=H(X)=0.9595` for every medium on a clean
@@ -141,17 +187,120 @@ L0. (Respects: *no fractal dimension without its scaling range.*)
 - **Adversarial decode.** Decoding a rendering of an independent, shuffled
   message gives BER `≈0.449` ⇒ the decoder finds the other message, not this
   one (no manufactured structure).
-- **Surrogate control (Theiler 1992).** Phase-randomised surrogate: power
-  spectrum preserved to `~1e-16`, decode BER `0.63–0.88` ⇒ **the message is
-  destroyed although the spectrum is intact** — it is higher-order than the
-  power spectrum, so it is not a spectral artefact. (Respects: *no
-  sonification/visualisation as evidence without a surrogate control.*)
-- **Channel gauntlet.** BER per renderer per distortion (§4 of the run). The
-  empirical hierarchy: ABSOLUTE alone fails every amplitude map (gain/offset/γ
-  → 0.62); RATIO/ORDINAL/COUNT survive them (0.00). Time-domain codes
-  (acoustic, haptic) break under nonlinear time-warp; the level code (optical)
-  does not. Hard-clip caps the markers and takes everyone down (framing
-  failure, reported as shared).
+- **Error metric.** SER = (substitutions + insertions + deletions) / **length
+  of the reference**. Normalising by `max(len(ref), len(hyp))` caps the score
+  near 1.0, which makes a decoder that hallucinates a thousand symbols
+  indistinguishable from one that simply got every symbol wrong. Those are
+  different failures: `SER > 1` means the channel caused **insertions**. The
+  haptic decoder at awgn −6 dB decodes `134.7` symbols against `89` sent
+  (1.51× length, insertion-dominated on 20/20 seeds) — the signature
+  psychophysics prediction 2 turns on. (L0, standard ASR-style definition.)
+- **Surrogate control (Theiler 1992), signal level.** Phase-randomised
+  surrogate: power spectrum preserved to `~1e-16`, decode BER `0.63–0.88` ⇒
+  the message is destroyed although the spectrum is intact. Ensemble
+  falsifier: n=100 draws per renderer, z = 7.9–11.7, null rejected at 3σ.
+- **Composition-matched nulls, symbol level (§3b of the run).** A null for a
+  substitution word must hold the **letter frequency** fixed. Phase-randomising
+  and re-binarising at the median does not: it forces the L-fraction to
+  `0.5056` against the true `0.6180`, so any downstream gap is confounded by
+  the marginal. That broken surrogate is retained as a negative control and
+  asserted to still fail. The two nulls used instead hold composition
+  **exactly** (max deviation `0.000e+00`, ≤ 1e-9 required):
+  **shuffle** (destroys all order — "is there any order?") and **iAAFT**
+  (Schreiber & Schmitz 1996; preserves the spectrum too — "is there structure
+  beyond the spectrum?"). Plain AAFT is not used: its single rank-remap
+  distorts the spectrum badly for a maximally non-Gaussian binary marginal.
+  **Achieved iAAFT spectral match is published**: mean relative error
+  `8.7e-02`, max `3.2e-01` — far worse than the `1e-16` of a pure phase
+  surrogate, which is the price of holding the marginal exact.
+- **DOCUMENTED NEGATIVE RESULT.** The grammar statistic (Sturmian defect,
+  theorem-backed) separates the payload from a **shuffle** decisively
+  (z = −16.8, p ≤ 0.020) but **not** from an **iAAFT** surrogate
+  (z = −1.72, p = 0.235). Matching the power spectrum *and* the composition of
+  a pure point word largely reconstructs a Sturmian word — which is what pure
+  point diffraction means. So *"structure beyond the power spectrum"* is **not
+  demonstrated** at the symbol level for the Fibonacci word; only *"structure
+  beyond letter frequency"* is. The stronger claim survives only at the
+  **rendered-signal** level, where falsifier 7(a) is stated. (L0.)
+- **Channel gauntlet — 14 channels.** SER per renderer per distortion (§4).
+  A **gain** channel (`y = 0.30·x`) is mandatory: without it the ABSOLUTE
+  control survives everything and the negative control tests nothing.
+  Measured: `absolute-amplitude` = **1.000** under `gain-0.30x` (its stored
+  calibration is void, so it declares decode failure rather than emitting a
+  confident constant that would have scored a flattering 0.382); every other
+  level = **0.000**. `count-topology` = **0.000 on 13 of 14 channels**,
+  failing only `awgn −6 dB` (0.753) — the floor where events are destroyed.
+- **Seed ensemble (§4).** The single-seed table is one draw. A 20-seed
+  ensemble is reported for every cell so a marginal channel cannot pass as
+  clean: `count-topology` at `awgn 0 dB` reads 0.000 in the table but is
+  **marginal**, losing an event on some draws. Reported, not smoothed.
+- **Hard-clip is reported separately**, not in the level gauntlet: it caps the
+  shared framing markers and takes every renderer down at once, so it
+  discriminates nothing between levels. Kept and measured (a negative result
+  is not deleted for being inconvenient).
+
+## 5b. Cross-renderer identity (`run_all.py` §4c)
+
+Does each renderer constitute a genuinely distinct code? **Partly, and the
+measurement says where not.** Four off-diagonal decoder/signal pairs recover
+the message at SER `0.000`: the four marker-framed renderers share a framing
+layer and their per-cell features are monotonically related (acoustic duty
+39%/78% makes the cell *median* a level code, so the optical decoder reads the
+duration code directly; the haptic span statistic reads a contiguous burst as
+its duration).
+
+This cuts both ways and is reported rather than engineered away. **Against:**
+"four physically unrelated codes" over-describes what was tested — four of the
+five share framing. **For:** the symbol layer is recovered even by a decoder
+built for a different unit assignment, which is substrate-independence stated
+strongly. `count-topology` is cross-decodable in **neither** direction: it is
+self-delimiting and shares no framing. The top rung of the hierarchy is also
+the most distinct code. (L0 — measured; pinned in
+`tests/test_acceptance.py::TestCrossRenderer`.)
+
+## 5c. Psychophysics (`substrate/psychophysics.py`)
+
+What the encoding demands of a human receiver, against what human
+discrimination supplies. **Every demand is derived from the encoder
+constants** (change `AcousticDuration.LONG` and the demand, margin and verdict
+all move); **every threshold is a RANGE**, never a point estimate.
+
+| renderer | level | demand | threshold | margin |
+|---|---|---|---|---|
+| acoustic-duration | RATIO | 2:1 duration (140 vs 280 ms) | 5–10% duration JND | 10.0–20.0× |
+| optical-blink | ORDINAL | 5.2 dB (0.5 vs 1.65 rel. intensity) | 0.5–1 dB intensity JND | 5.2–10.4× |
+| haptic-gap | ORDINAL | 150 ms gap Δ (150 vs 300 ms) | 10–30 ms tactile acuity | 5.0–15.0× |
+| count-topology | COUNT | 100 ms intra-group gap (inter 630, ratio 6.3) | 10–30 ms tactile acuity | 3.3–10.0× |
+| absolute-amplitude | ABSOLUTE | fixed threshold, no in-signal reference | ~5–7 absolute categories | **fails by design** |
+
+The count-topology margin is the reason the gap geometry was revised: at
+`intra = 35 ms` the binding discrimination sat **inside** the coarse end of
+tactile acuity (35/30 = **1.2×**, i.e. no margin). Scaling both gaps to hold
+the 6.3 ratio lifts it to **3.3–10×**.
+
+**Four falsifiable divergence predictions [all L2]**, each with its measured
+algorithm-side SER and its own falsifier — `timewarp-60%` acoustic (human
+should win: the decoder uses one global percentile, human rhythm tracks local
+tempo); `awgn −6 dB` haptic (human should win large: the algorithm's failure
+is insertion-dominated, 1.51× length, and perceptual grouping suppresses
+exactly that); `quantize-1bit` optical (**both fail** — information is
+genuinely destroyed, the control that keeps the other three honest);
+`gain-0.30x` absolute (**both fail**, SER 1.000 — *the convergence result*).
+
+**[L1] The fragility hierarchy recapitulates human sensory coding.**
+absolute → poor (absolute identification saturates at ~5–7 categories);
+ratio → transposition-invariant melody and tempo-invariant rhythm;
+ordinal → monotone-but-nonlinear sensory transduction; count → numerosity as a
+categorical channel. The evidence is a **coincidence of two orderings**
+established independently — the engineering one measured by the gauntlet here,
+the perceptual one standard sensory psychology. Non-trivial, and **not** a
+demonstration: no human has decoded any of this, and the margins omit
+attention, memory and the sequential-decoding load entirely.
+
+**Matched-filter gain is stated only with its template**: a rectangular box of
+width `CountTopology.PULSE` = 4 samples = 40 ms — the renderer's own pulse
+shape, published in advance. Gain `10·log₁₀(4) = 6.02 dB`; **0 dB without the
+template** (L0).
 
 ## 6. Self-bootstrapping layer (`substrate/bootstrap.py`)
 
@@ -236,9 +385,44 @@ committed-template communication protocol — a matched filter with the template
   aperiodic). ✔
 - Diamond never described as piezoelectric (diamond not used; solid-state
   stack is generic acoustic). ✔
-- Every fractal-dimension mention carries its scaling range and the 2-decade
-  floor. ✔
-- Matched-filter gain always paired with its template. ✔
+- Every fractal-dimension mention carries its scaling range in decades, the
+  2-decade floor, the local-slope ladder, **and** the finite-approximant
+  caveat (true dimension of a finite union of intervals is exactly 1). ✔
+- Matched-filter gain always paired with its template, named inline
+  (rectangular box, 4 samples / 40 ms). ✔
+- Every effect size carries a **matched null**, matched in length **and**
+  letter composition (max deviation `0.000e+00`). ✔
+- Negative controls present **and failing**: the median decoder still emits a
+  constant (asserted); the median-rebinarised surrogate still breaks
+  composition (asserted); stretch-and-correlate still has no discriminating
+  power (asserted); the ABSOLUTE control still fails totally under gain
+  (asserted). ✔
+- A **gain** channel is present, without which the ABSOLUTE control would pass
+  trivially. ✔
+- Renderers span all four rungs: ABSOLUTE, RATIO, ORDINAL, COUNT. ✔
+- COUNT uses counts per **delimited group**, never per fixed window (a fixed
+  window would reintroduce an absolute time reference and fail tempo warp). ✔
 - Surrogate control present for the one "signal as evidence" claim. ✔
 - THz-in-water avoided: solid-state phononic stack, no hydrated THz. ✔
 - L0–L3 tags throughout. ✔
+
+### Claims that did NOT survive this session
+Recorded here, not in a footnote:
+1. *"Structure beyond the power spectrum"* is **not** demonstrated at the
+   symbol level (§5, iAAFT result). The demonstrated claim is the weaker
+   *"structure beyond letter frequency"*.
+2. *"Four physically unrelated codes"* over-describes what was tested (§5b).
+   Four of the five renderers share a framing layer and are partly mutually
+   decodable. Only `count-topology` is distinct in both directions.
+3. `count-topology` at `awgn 0 dB` is **marginal**, not clean — the
+   single-seed table reads 0.000, the 20-seed ensemble does not (§4).
+
+### Reproducing every number here
+```bash
+pip install -r requirements.txt
+python3 run_all.py                       # the full report; exits 0
+python3 -m substrate.hierarchy           # band ratio -> tau, negative result
+python3 -m substrate.psychophysics       # demand/threshold/margin table
+python3 tools/export_raw.py              # data/raw_measurements.json
+python3 -m unittest discover -s tests    # the acceptance criteria, asserted
+```
