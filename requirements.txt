@@ -1,3 +1,10 @@
+# All FOSS, all offline. Nothing here authenticates, meters, or bills.
+# Verify that claim mechanically at any time with:  ./run check
 numpy>=1.24
+sympy>=1.12        # charpoly irreducibility — gates the Pisot predicate
+
+# OPTIONAL. Only draws the two spectrum figures. Every NUMBER the harness
+# reports is computed without it (verified: run_all.py exits 0 with matplotlib
+# blocked, and the figure fields read "(skipped: matplotlib not installed)").
+# Drop this line for a minimal install.
 matplotlib>=3.6
-sympy>=1.12

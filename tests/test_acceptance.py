@@ -475,5 +475,76 @@ class TestCrossRenderer(unittest.TestCase):
                 self.assertGreater(V.adversarial_decode(r, MSG, other), 0.1)
 
 
+# ---------------------------------------------------------------------------
+class TestOfflineAndPersistence(unittest.TestCase):
+    """The 'runs forever, costs nothing' guarantee, enforced rather than
+    asserted in a README. Each of these is a property a future edit could
+    quietly break — an added `requests` import, a CDN stylesheet in the
+    report, a hard matplotlib dependency — and each would only be noticed
+    when someone tried to run this offline on a machine that no longer had
+    whatever was silently required."""
+
+    ROOT = __import__("os").path.dirname(
+        __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+
+    def test_no_module_imports_a_network_or_billing_client(self):
+        import subprocess
+        import sys
+        r = subprocess.run(
+            [sys.executable, "tools/audit_offline.py"],
+            cwd=self.ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("offline-clean", r.stdout)
+
+    def test_matplotlib_is_optional(self):
+        """Every NUMBER must survive a minimal install; only figures may not."""
+        import subprocess
+        import sys
+        blocker = (
+            "import sys,os,runpy\n"
+            "sys.path.insert(0, os.getcwd())\n"
+            "class B:\n"
+            "    def find_spec(self,n,p=None,t=None):\n"
+            "        if n.split('.')[0]=='matplotlib': raise ImportError('blocked')\n"
+            "        return None\n"
+            "sys.meta_path.insert(0,B())\n"
+            "runpy.run_path('run_all.py', run_name='__main__')\n")
+        r = subprocess.run([sys.executable, "-c", blocker],
+                           cwd=self.ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0,
+                         "run_all.py must exit 0 without matplotlib\n"
+                         + r.stdout[-3000:] + r.stderr[-3000:])
+        self.assertIn("box-dimension estimate", r.stdout,
+                      "the numbers must still be computed")
+        self.assertIn("skipped: matplotlib not installed", r.stdout,
+                      "and the absence of the figure must be stated, not hidden")
+
+    def test_report_is_self_contained(self):
+        import os
+        import re
+        import subprocess
+        import sys
+        raw = os.path.join(self.ROOT, "data", "raw_measurements.json")
+        if not os.path.exists(raw):
+            self.skipTest("run tools/export_raw.py first")
+        r = subprocess.run(
+            [sys.executable, "tools/build_report.py", "--no-record"],
+            cwd=self.ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        page = open(os.path.join(self.ROOT, "report.html"), encoding="utf-8").read()
+        # Strip the inlined image payloads FIRST. Base64 alphabet includes '/',
+        # so a naive scan for '//' finds thousands of hits inside the very data
+        # URIs that make the page self-contained — the test would fail on the
+        # evidence that it passes.
+        stripped = re.sub(r'data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+', 'data:', page)
+        urls = re.findall(r'https?://[^\s"\'<>)]+', stripped)
+        urls += re.findall(r'(?:src|href)\s*=\s*["\']//[^\s"\'<>]+', stripped)
+        self.assertEqual(urls, [], f"report must fetch nothing; found {urls[:5]}")
+        for attr in ("<script src=", "<link rel=\"stylesheet\"", "@import"):
+            self.assertNotIn(attr, page)
+        self.assertIn("data:image/png;base64,", page,
+                      "figures must be inlined, not referenced")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

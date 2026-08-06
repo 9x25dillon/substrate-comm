@@ -147,17 +147,29 @@ def gap_set_scaling(T: np.ndarray, omegas: np.ndarray, n_layers: int,
 def render_figure(path: str, order: int = 12) -> dict:
     """Compute the Fibonacci-stack transmittance, plot the whole spectrum and
     a magnified sub-band (self-similarity), and save to `path`. Returns the
-    gap-set scaling report."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    gap-set scaling report.
 
+    matplotlib is OPTIONAL. Every number this function returns comes from
+    `gap_set_scaling`, which needs only numpy; the plot is a rendering of
+    numbers already computed. If matplotlib is missing the numbers are still
+    produced and `figure` reports why there is no file, so a minimal install
+    (numpy + sympy) runs the whole harness without a silent hole in it.
+    """
     from .symbols import FIBONACCI
 
     word = FIBONACCI.generate(order)              # ~ F_{order} layers
     omegas = np.linspace(0.01, 3.0 * np.pi, 8000)
     T = stack_transmittance(word, omegas)
     report = gap_set_scaling(T, omegas, len(word))
+    report["layers"] = len(word)
+
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        report["figure"] = "(skipped: matplotlib not installed)"
+        return report
 
     # a sub-band to magnify: middle third, rescaled to the full axis
     lo, hi = np.pi * 0.9, np.pi * 1.1
@@ -180,7 +192,6 @@ def render_figure(path: str, order: int = 12) -> dict:
     fig.savefig(path, dpi=120)
     plt.close(fig)
     report["figure"] = path
-    report["layers"] = len(word)
     return report
 
 

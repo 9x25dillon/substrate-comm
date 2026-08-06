@@ -1,0 +1,54 @@
+#!/bin/sh
+# run — the whole harness, one command, no network, no account, no cost.
+#
+#   ./run              measure, rebuild report.html, open it
+#   ./run report       rebuild + open the page from existing measurements
+#   ./run history      print the accumulated run-to-run numbers
+#   ./run text         the full 534-line console report
+#   ./run test         the acceptance suite
+#   ./run check        verify nothing here can phone home or charge you
+#
+# POSIX sh on purpose: this must work under fish, zsh, bash, dash and busybox
+# without change, because a launcher that needs a particular shell is one more
+# thing that can stop working on a machine you have not thought about in a year.
+set -eu
+cd "$(dirname "$0")"
+PY="${PYTHON:-python3}"
+
+open_page() {
+    p="$PWD/report.html"
+    printf '\n  report: file://%s\n\n' "$p"
+    # Try the platform opener, but never fail the run over it: on a headless
+    # box there is nothing to open and that is not an error.
+    if   command -v xdg-open >/dev/null 2>&1; then xdg-open "$p" >/dev/null 2>&1 || true
+    elif command -v open     >/dev/null 2>&1; then open "$p"     >/dev/null 2>&1 || true
+    fi
+}
+
+case "${1:-all}" in
+  all)
+    "$PY" tools/export_raw.py
+    "$PY" tools/build_report.py
+    open_page
+    ;;
+  report)
+    "$PY" tools/build_report.py
+    open_page
+    ;;
+  history) "$PY" tools/build_report.py --history ;;
+  text)    "$PY" run_all.py ;;
+  test)    "$PY" -m unittest discover -s tests -v ;;
+  check)
+    # AST-based, not grep-based: a grep over source flags its own docstrings.
+    "$PY" tools/audit_offline.py
+    echo
+    echo "== declared dependencies =="
+    sed 's/^/  /' requirements.txt
+    echo "  (all FOSS; matplotlib is OPTIONAL — without it every number is"
+    echo "   still computed, only the two figures are skipped)"
+    ;;
+  *)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

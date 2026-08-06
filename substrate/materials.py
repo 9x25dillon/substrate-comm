@@ -57,10 +57,9 @@ def thz_transmittance(word: str, f_hz: np.ndarray) -> np.ndarray:
 
 
 def render_figure(path: str, order: int = 12) -> dict:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
+    # matplotlib is OPTIONAL — see physics.render_figure. Every number below is
+    # computed before the plot is attempted, so a numpy+sympy-only install
+    # still produces the full measurement set rather than failing at import.
     from .symbols import FIBONACCI, TAU
 
     word = FIBONACCI.generate(order)
@@ -69,17 +68,25 @@ def render_figure(path: str, order: int = 12) -> dict:
 
     # the deepest gaps and their frequency ratios (tau-power check)
     gap = T < 0.5
-    fig, ax = plt.subplots(figsize=(9, 4))
-    ax.plot(f / 1e12, T, lw=0.6, color="#1f3b57")
-    ax.set_xlabel("frequency (THz)")
-    ax.set_ylabel("T")
-    ax.set_ylim(0, 1.02)
-    ax.set_title(f"GaAs/AlAs Fibonacci superlattice, {len(word)} layers "
-                 f"({D_GAAS*1e9:.2f} nm / {D_ALAS*1e9:.2f} nm, LA [001]) — "
-                 f"T(f), quarter-wave at {F0/1e12:.0f} THz")
-    fig.tight_layout()
-    fig.savefig(path, dpi=120)
-    plt.close(fig)
+
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        path = "(skipped: matplotlib not installed)"
+    else:
+        fig, ax = plt.subplots(figsize=(9, 4))
+        ax.plot(f / 1e12, T, lw=0.6, color="#1f3b57")
+        ax.set_xlabel("frequency (THz)")
+        ax.set_ylabel("T")
+        ax.set_ylim(0, 1.02)
+        ax.set_title(f"GaAs/AlAs Fibonacci superlattice, {len(word)} layers "
+                     f"({D_GAAS*1e9:.2f} nm / {D_ALAS*1e9:.2f} nm, LA [001]) — "
+                     f"T(f), quarter-wave at {F0/1e12:.0f} THz")
+        fig.tight_layout()
+        fig.savefig(path, dpi=120)
+        plt.close(fig)
 
     total_nm = (word.count("L") * D_GAAS + word.count("S") * D_ALAS) * 1e9
     return {

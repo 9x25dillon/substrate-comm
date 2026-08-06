@@ -1,3 +1,10 @@
 __pycache__/
 *.pyc
 .venv/
+
+# Generated locally by `./run`. Both are yours, not the repo's:
+#   report.html        rebuilt from data/raw_measurements.json in a second
+#   data/history.jsonl your machine's run-to-run record; committing it would
+#                      collide on every pull and mean nothing to anyone else
+report.html
+data/history.jsonl
