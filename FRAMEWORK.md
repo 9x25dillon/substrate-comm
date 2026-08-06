@@ -108,14 +108,65 @@ does.
    The unitless word `M` is unchanged; only the renderer's unit assignment
    differs — which is the framework's point.
 
+4. **A group element is not channel damage, and the two are not mixed.**
+   Uniform resampling (a pure tempo change) is an invertible
+   reparameterisation of time, so it is a *group element* and belongs to the
+   property tests, where `t_scale` samples it over `r ∈ [0.7, 1.4]` and
+   requires SER 0 at RATIO and above. It is therefore deliberately **absent**
+   from the 14-channel gauntlet, which is reserved for non-invertible damage
+   (noise, quantisation, clipping). Testing it in both places would spend a
+   gauntlet slot on a distortion already covered by a strictly stronger test.
+
+### 5.1 What the enforcement pass has actually caught
+
+The framework earns its keep only if it finds things. Cumulative list, each
+one a real fix forced by a failing property test or a failing acceptance
+assertion rather than by inspection:
+
+| # | found | consequence |
+|---|---|---|
+| 1 | marker mask bled resampling ramps into cells | mask dilated by one sample |
+| 2 | median cluster split is composition-dependent | midrange split (see 3, 6) |
+| 3 | haptic tick too narrow to survive 0.7× downsampling | 3-sample tick |
+| 4 | COUNT warp group unbounded | explicit component-preserving bound |
+| 5 | surrogate falsifier was a single draw | n=100 ensemble, z = 7.9–11.7 |
+| 6 | `OpticalBlink` **still** split at the median — decoded a CONSTANT string on the swapped composition (SER 0.618, MI 0.0000) while the adversarial control reported a pass | composition-invariant estimators at every level; the broken rule kept as an asserted negative control |
+| 7 | `BRIGHT = 2.0` met the marker/cell bound with **equality** (`√8/2 = √2`), so `gamma-0.5` read bright cells as markers and an ORDINAL renderer failed a monotone map (SER 0.618) — a *level misdeclaration*, exactly the failure §6 names | `BRIGHT = 1.65`, ~10% headroom, bound documented at the constant |
+| 8 | the gauntlet drew from one shared RNG stream, and then from a builtin-`hash()` per-cell seed that Python salts per process — the table was not reproducible between runs | blake2b-keyed per `(renderer, channel, seed)`; identical digest across `PYTHONHASHSEED` |
+| 9 | largest-gap clustering keyed on a single outlier gap, collapsing 89 symbols to 2 | clustering moved to **log space**, where the design ratio is a distance |
+
+Items 6 and 7 are the two that matter most, because both were **silent**: one
+control reported success for a decoder that had stopped decoding, and one
+renderer sat at a declared level it did not hold. Neither showed up as an
+exception or a visibly wrong number.
+
 ## 6. Framework-level failure modes
 
 - **Group misdeclaration.** A renderer claiming ORDINAL that fails one
   monotone sample is ABSOLUTE-or-RATIO in fact; the property test finds this.
+  Observed, not hypothetical — see 5.1 item 7.
 - **Framing prerequisites.** Marker framing is itself a channel assumption
   (the marker/cell order statistic must survive). Formally: the *effective*
   invariance group is `Inv(framing) ∩ Inv(cell code)`. Hard clipping leaves
   every declared group through the framing factor — reported, not hidden.
+  The framing factor also **bounds the cell code from above**: markers survive
+  a gamma-`g` map only while `MARK/cell > 2^(1/g)`, which is a constraint the
+  optical renderer violated at `BRIGHT = 2.0`.
+- **Framing as a shared failure, and how to escape it.** Because the effective
+  group is an intersection, every marker-framed renderer inherits the framing
+  layer's weaknesses — including the dynamic range that 1-bit quantisation
+  destroys. `count-topology` escapes by being **self-delimiting**: its groups
+  are delimited by their own gap structure, so `Inv = Inv(cell code)` with no
+  framing factor to intersect. This is why it is the only renderer that
+  survives `quantize-1bit`, and it is a framework prediction rather than a
+  coincidence.
+- **Shared framing means the renderers are not independent codes.** Four
+  off-diagonal decoder/signal pairs decode at SER 0.000 (`run_all.py` §4c),
+  because a shared framing factor plus monotonically related cell features
+  puts distinct renderers in the same orbit under the *decoder's* statistic.
+  The commuting diagram of §4 still holds — that is the substrate-independence
+  claim — but "four unrelated codes" does not follow from it and is not
+  claimed.
 - **Quotient collapse.** If two messages fall in one `G`-orbit (e.g. two
   count-codes with equal counts), no decoder at that level can separate them:
   injectivity of `q_G ∘ R` on `M` is a design obligation checked at encode

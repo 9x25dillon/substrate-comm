@@ -417,9 +417,10 @@ def report(measured: dict | None = None) -> str:
         from .verify import channel_gauntlet
         measured = channel_gauntlet(ALL_RENDERERS, FIBONACCI.to_bits(9))
 
+    # No banner here: `run_all.py` prints its own section header, and this
+    # module's __main__ prints one below. Duplicating it made the consolidated
+    # report show the same title twice.
     L: list[str] = []
-    L.append("PSYCHOPHYSICS — physical demand vs human discrimination")
-    L.append("=" * 78)
     L.append("Demands are DERIVED from the renderer constants (nothing "
              "transcribed);")
     L.append("thresholds are RANGES, never point estimates. See module "
@@ -478,4 +479,6 @@ def report(measured: dict | None = None) -> str:
 
 
 if __name__ == "__main__":
+    print("PSYCHOPHYSICS — physical demand vs human discrimination")
+    print("=" * 78)
     print(report())

@@ -1,9 +1,18 @@
 # Substrate-Independent Symbolic Communication — Specification
 
-A message whose content is a **unitless substitution word**, rendered across
-four physically unrelated mediums, verified to transfer without loss, and
-falsifiable. Everything below is produced by `run_all.py`; numbers quoted are
-run-time outputs, not hand assertions.
+A message whose content is a **unitless substitution word**, rendered into
+mediums spanning all four rungs of a fragility hierarchy, verified to transfer
+without loss, and falsifiable. Everything below is produced by `run_all.py`;
+numbers quoted are run-time outputs, not hand assertions.
+
+> **Scope correction, stated up front rather than buried.** An earlier
+> framing of this document claimed *four physically unrelated mediums*. §5b
+> measures four off-diagonal decoder/signal pairs decoding at SER `0.000`: the
+> marker-framed renderers share a framing layer and monotonically related cell
+> features, so they are **not** four independent codes. What is demonstrated
+> is cross-medium transfer and full coverage of the four hierarchy **levels**.
+> Only `count-topology`, which is self-delimiting, is a distinct code in both
+> directions.
 
 Confidence tags: **L0** established · **L1** reasonable extrapolation ·
 **L2** testable, currently unsupported · **L3** speculative.
@@ -15,18 +24,23 @@ Confidence tags: **L0** established · **L1** reasonable extrapolation ·
 The combinatorial engine is the **Fibonacci substitution** `L→LS, S→L`. Its
 incidence matrix `[[1,1],[1,0]]` has eigenvalues `τ, −1/τ`; `τ` is Pisot and
 the matrix is unimodular, so the diffraction is **pure point** (L0). The
-unitless word is mapped to four unrelated mediums — acoustic tone-burst
-duration, optical brightness level, spatial monolayer count, haptic
-inter-pulse gap — plus a deliberately fragile absolute-amplitude control.
-Each renderer sits at a named rung of the fragility hierarchy
-(ABSOLUTE < RATIO < ORDINAL < COUNT). A transfer-matrix solution of the
-Fibonacci-ordered acoustic stack exhibits the fragmented, self-similar
+unitless word is mapped to four mediums — acoustic tone-burst duration,
+optical brightness level, haptic inter-pulse gap, and pulse-group cardinality
+— plus a deliberately fragile absolute-amplitude control. Each renderer sits
+at a named rung of the fragility hierarchy, and all four rungs are occupied
+(ABSOLUTE < RATIO < ORDINAL < COUNT); without full coverage the hierarchy
+makes no differential prediction and is untested. A transfer-matrix solution
+of the Fibonacci-ordered acoustic stack exhibits the fragmented, self-similar
 (Cantor) transmission spectrum (L0; Kohmoto-Kadanoff-Tang, Merlin 1985). The
-verification harness confirms `I(X;X̂) = H(X)` on clean channels, chance-level
-adversarial decode, and **death of the message under a phase-randomised
-surrogate whose power spectrum is preserved to ~1e-16** — the decisive result
-that the content is higher-order than the spectrum. The claim is stated with
-explicit falsifiers and an effect size.
+verification harness confirms `I(X;X̂) = H(X)` on clean channels **at all
+three test compositions**, chance-level adversarial decode, and **death of the
+message under a phase-randomised surrogate whose power spectrum is preserved
+to ~1e-16** — which establishes that the content is higher-order than the
+spectrum *at the rendered-signal level*. At the **symbol** level the
+corresponding claim does **not** hold: a composition-matched iAAFT surrogate
+is not separated by the grammar statistic (§5), so what is demonstrated there
+is the weaker "structure beyond letter frequency". Every claim is stated with
+an explicit falsifier and a matched null.
 
 ---
 
@@ -337,21 +351,57 @@ run on physical hardware — that measurement moves the L2 items toward L1.
 ## Failure modes
 
 1. **Framing collapse (hard clip / γ<0.5).** Markers merge with cell content;
-   *all* renderers fail. Shared prerequisite, not a per-level property.
-2. **Time-warp on time-domain codes.** Acoustic (RATIO) and haptic (ORDINAL-
-   time) degrade; level/count codes do not.
-3. **Noise floor.** 12 dB pushes BER up (0.1–0.6); ordinal-level is most
-   robust. A matched filter would recover more **only with the template**
-   (the Fibonacci word), gain `10·log₁₀(N)` — zero without it.
-4. **Quantisation death.** If a duration/level pair falls below one quantum,
-   the pair is lost; keep the pair separation > 1 quantum.
+   *all* renderers fail. Shared prerequisite, not a per-level property —
+   measured and reported outside the level gauntlet (L0).
+2. **Framing bounds the cell code from above.** Markers survive a gamma-`g`
+   map only while `MARK/cell > 2^(1/g)` = 4 at γ=0.5. `optical-blink` at
+   `BRIGHT = 2.0` met this with **equality** (`√8/2 = √2`), bright cells were
+   read as markers, and an ORDINAL renderer failed a monotone map at SER
+   0.618. Fixed to 1.65 (~10% headroom). This is a *level misdeclaration*,
+   the failure `FRAMEWORK.md` §6 names (L0, measured).
+3. **Time-warp on time-domain codes.** Acoustic (RATIO) degrades to 0.382 and
+   haptic (ORDINAL-time) to 0.281 under `timewarp-60%`; the level code
+   (optical) and the count code stay at 0.000 (L0, `run_all.py` §4).
+4. **Noise floor, measured per level.** `awgn −6 dB` breaks every renderer;
+   `count-topology` holds to 0.000 through `awgn 0 dB` at the canonical seed
+   but is **marginal** there across seeds. Failures at this depth are
+   **insertion-dominated** (haptic decodes 1.44–1.51× the sent length), not
+   substitution-dominated (L0, §4 ensemble).
+5. **Matched-filter gain requires the template.** The count detector's
+   template is a rectangular box of width `CountTopology.PULSE` = 4 samples =
+   40 ms, published in advance; gain `10·log₁₀(4) = 6.02 dB`, and **0 dB**
+   without it. Separately, the message-level matched filter's template is the
+   Fibonacci word, also fixed in advance (L0).
+6. **Quantisation death.** If a duration/level pair falls below one quantum
+   the pair is lost. At `quantize-1bit` this kills all four marker-framed
+   renderers (0.382): one bit cannot separate markers from cells *and* cells
+   from silence. Only the self-delimiting count code survives (0.000), because
+   it needs just one threshold (L0).
+7. **Composition dependence in a level estimator.** Any threshold derived from
+   a class-balance-sensitive statistic (`np.median` over cells) fails on a
+   composition it was not tuned for, and fails **silently** — a constant
+   decoder still passes the adversarial control. Fixed at every level;
+   retained as an asserted negative control (L0).
 
 ## Open questions
 
 - Does a naive human infer `σ` from `L2` within a session, and how fast? (L2)
+- Do the four divergence predictions in §5c survive a human trial? Each has a
+  stated falsifier and a measured algorithm-side SER; none has been run. (L2)
+- Can each threshold RANGE in §5c be pinned to a citation **and** to the
+  individual subject's own measured threshold? Until then every margin in
+  that table is unsupported. (L2)
 - What is the gap-set dimension of a *fabricated* Fibonacci superlattice
   measured over ≥2 decades? (L2)
 - Do real acoustic/optical/haptic transducers preserve `I=H` end-to-end? (L2)
+- Is there a symbol-level statistic that separates the payload from an iAAFT
+  surrogate? The Sturmian defect does not (§5). A statistic that did would
+  upgrade "structure beyond letter frequency" to "structure beyond the power
+  spectrum" at the symbol level. (L2)
+- Would a probabilistic decoder (factor-graph inference over the event train,
+  with the substitution grammar as a prior) recover `awgn −6 dB`, the one
+  channel `count-topology` still fails? Baseline to beat: SER 0.753. Stated
+  as a scoped hypothesis with a baseline, not as a plan. (L2)
 - Extension to a 5th, chemically-distinct medium without loss? (L3)
 
 ## The governing mathematical framework
@@ -362,11 +412,13 @@ bound on its invariance group** `Inv(R,D) = {g : D∘g∘R = id}`; substrate
 independence is the commuting of the decode diagram through the orbit map
 `q_G : S → S/G` for every renderer simultaneously. `substrate/framework.py`
 enforces this by property-testing (25 sampled group elements per generator
-per renderer; one counterexample demotes). The framework's first enforcement
-pass found and forced four real fixes: marker-mask dilation against
-resampling ramps, midrange (not median) cluster splits, a downsample-proof
-haptic tick, and an explicit component-preserving bound on the COUNT warp
-group. The surrogate falsifier (§7a) is now an **ensemble measurement**:
+per renderer; one counterexample demotes — all five renderers currently
+verify, and `optical-blink` under-claims at ORDINAL with a measured sup of
+COUNT). The enforcement passes have now forced **nine** real fixes, tabulated
+in `FRAMEWORK.md` §5.1; the two that matter most were silent failures — a
+median cluster split that made a decoder emit a constant string while the
+adversarial control reported a pass, and an optical contrast that met the
+marker/cell bound with equality so an ORDINAL renderer failed a monotone map. The surrogate falsifier (§7a) is now an **ensemble measurement**:
 n=100 phase-randomised draws per renderer, effect sizes z = 7.9–11.7, all
 rejecting the spectral null at the pre-registered 3σ. `substrate/materials.py`
 grounds the stack in real units (GaAs/AlAs, quarter-wave at 1 THz, 479 nm

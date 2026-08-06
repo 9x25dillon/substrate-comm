@@ -43,7 +43,12 @@ def main() -> None:
         print(report(s, depth=12))
         print("-" * 78)
 
-    h("2. RENDERER SET — four unrelated mediums + a fragile control")
+    # NOT "four unrelated mediums": section 4c measures four off-diagonal
+    # decoder/signal pairs decoding at SER 0.000, so the marker-framed
+    # renderers are not independent codes. The heading says what is actually
+    # spanned — the four LEVELS — because that is what the gauntlet tests and
+    # what the psychophysics contrast is about.
+    h("2. RENDERER SET — four hierarchy levels spanned + a fragile control")
     msg = FIBONACCI.to_bits(9)
     print(f"message = Fibonacci depth-9 word, {len(msg)} symbols, "
           f"H(X) = {V.entropy_bits(msg):.4f} bits/symbol\n")
@@ -165,6 +170,13 @@ def main() -> None:
     for rname, row in V.framing_prerequisite(ALL_RENDERERS, msg).items():
         print(f"  {rname:20}" + "  ".join(f"{c}={v:.3f}" for c, v in row.items()))
 
+    h("4b. INVARIANCE-GROUP FRAMEWORK — declared levels verified by group sampling")
+    print(framework_report(ALL_RENDERERS, msg))
+    print("\nreading (FRAMEWORK.md): a LEVEL is a verified lower bound on the")
+    print("invariance group Inv(R,D); 'measured sup' is the largest whole group")
+    print("the channel provably survives. Declarations may under-claim, never")
+    print("over-claim — one sampled counterexample demotes.")
+
     h("4c. CROSS-RENDERER IDENTITY — is each renderer really a distinct code?")
     print(f"{'decoder \\ signal':22}" + "".join(r.name[:13].rjust(15)
                                                for r in ALL_RENDERERS))
@@ -192,13 +204,6 @@ def main() -> None:
     print("count-topology is cross-decodable in NEITHER direction — it is")
     print("self-delimiting and shares no framing. The top rung is also the")
     print("most distinct code.")
-
-    h("4b. INVARIANCE-GROUP FRAMEWORK — declared levels verified by group sampling")
-    print(framework_report(ALL_RENDERERS, msg))
-    print("\nreading (FRAMEWORK.md): a LEVEL is a verified lower bound on the")
-    print("invariance group Inv(R,D); 'measured sup' is the largest whole group")
-    print("the channel provably survives. Declarations may under-claim, never")
-    print("over-claim — one sampled counterexample demotes.")
 
     h("5. PHYSICAL INSTANTIATION — Fibonacci acoustic stack, transfer matrix")
     os.makedirs("figures", exist_ok=True)
